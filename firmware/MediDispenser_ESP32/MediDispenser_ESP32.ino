@@ -37,6 +37,8 @@
     C|n                        close: servo n to the rest angle (0)    -> OK|C|n
     TEST|n                     open + close once, no tablet counted    -> OK|TEST|n
     TEST|0                     test cycle on all three, one after another
+    A|n|close|open             set servo n's close and open angles (0-180),
+                               saved in flash                          -> ANG|n|close|open
     SV|n|angle                 move servo n to angle (calibration)
     HOME                       all servos back to the rest angle
 */
@@ -68,8 +70,12 @@ const int PIN_STATUS_LED = 2;   // on-board blue LED: on = phone connected
 // short of 180 deg or buzzes at the ends, narrow this range a little.
 const int SERVO_MIN_US = 500;
 const int SERVO_MAX_US = 2500;
-const int REST_ANGLE[3] = {0, 0, 0};        // pocket under the tube (loading)
-const int DROP_ANGLE[3] = {180, 180, 180};  // pocket over the exit hole
+// Default angles. They can be changed from the web app (Servo settings) and
+// are then saved in flash, so these are only used on a fresh board.
+const int DEFAULT_REST = 0;     // closed: pocket under the tube (loading)
+const int DEFAULT_DROP = 180;   // open: pocket over the exit hole
+int REST_ANGLE[3] = {DEFAULT_REST, DEFAULT_REST, DEFAULT_REST};
+int DROP_ANGLE[3] = {DEFAULT_DROP, DEFAULT_DROP, DEFAULT_DROP};
 const int STEP_DEG = 3;          // sweep step; smaller = smoother, slower
 const int STEP_MS = 8;           // delay per step  (180 deg in about 0.5 s)
 const int HOLD_MS = 600;         // wait at the drop angle for the tablet to fall
@@ -208,6 +214,8 @@ void loadSettings() {
   for (int i = 0; i < 3; i++) {
     tabletName[i] = prefs.getString(("tn" + String(i)).c_str(), DEFAULT_TABLETS[i]);
     tabletCount[i] = prefs.getInt(("tc" + String(i)).c_str(), DEFAULT_COUNT);
+    REST_ANGLE[i] = constrain(prefs.getInt(("ar" + String(i)).c_str(), DEFAULT_REST), 0, 180);
+    DROP_ANGLE[i] = constrain(prefs.getInt(("ad" + String(i)).c_str(), DEFAULT_DROP), 0, 180);
   }
   prefs.end();
 }
@@ -219,6 +227,13 @@ void savePatient() {
   prefs.putString("pgen", patient.gender);
   prefs.putString("pid", patient.id);
   prefs.putString("pnote", patient.note);
+  prefs.end();
+}
+
+void saveAngles(int i) {
+  prefs.begin("medi", false);
+  prefs.putInt(("ar" + String(i)).c_str(), REST_ANGLE[i]);
+  prefs.putInt(("ad" + String(i)).c_str(), DROP_ANGLE[i]);
   prefs.end();
 }
 
@@ -286,10 +301,15 @@ void sendTube(int i) {
   notify("TUBE|" + String(i + 1) + "|" + tabletName[i] + "|" + String(tabletCount[i]));
 }
 
+void sendAngles(int i) {
+  notify("ANG|" + String(i + 1) + "|" + String(REST_ANGLE[i]) + "|" + String(DROP_ANGLE[i]));
+}
+
 void sendAll() {
   notify("PAT|" + patient.name + "|" + patient.age + "|" + patient.gender + "|" +
          patient.id + "|" + patient.note);
   for (int i = 0; i < 3; i++) sendTube(i);
+  for (int i = 0; i < 3; i++) sendAngles(i);
   notify("READY");
 }
 
@@ -372,6 +392,15 @@ void handleLine(String line) {
     String flag = n > 2 ? f[2] : "";
     flag.toUpperCase();
     dispense(i, flag == "F");
+  }
+  else if (cmd == "A" && n >= 4) {
+    int i = tubeIndex(f[1]);
+    if (i < 0 || busy) { notify("ERR|A"); return; }
+    REST_ANGLE[i] = constrain(f[2].toInt(), 0, 180);
+    DROP_ANGLE[i] = constrain(f[3].toInt(), 0, 180);
+    saveAngles(i);
+    servoSweep(i, REST_ANGLE[i]);   // go to the new closed position
+    sendAngles(i);
   }
   else if (cmd == "SV" && n >= 3) {
     int i = tubeIndex(f[1]);

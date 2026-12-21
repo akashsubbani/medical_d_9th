@@ -60,6 +60,12 @@
     return 'SV|' + tubeNo(n) + '|' + a + '\n';
   }
 
+  // Close (rest) and open (drop) angle for one servo, saved on the ESP32.
+  function buildAngles(n, close, open) {
+    const c = (v) => Math.max(0, Math.min(180, Math.round(Number(v) || 0)));
+    return 'A|' + tubeNo(n) + '|' + c(close) + '|' + c(open) + '\n';
+  }
+
   const buildOpen = (n) => 'O|' + tubeNo(n) + '\n';
   const buildClose = (n) => 'C|' + tubeNo(n) + '\n';
   // n = 1..3 for one servo, 0 for all three in turn
@@ -90,6 +96,8 @@
         return { type, tube: Number(f[1]), name: f[2] || '' };
       case 'DONE':
         return { type, tube: Number(f[1]), name: f[2] || '', count: Number(f[3]) };
+      case 'ANG':
+        return { type, tube: Number(f[1]), close: Number(f[2]), open: Number(f[3]) };
       case 'EMPTY':
         return { type, tube: Number(f[1]) };
       case 'OK':
@@ -117,7 +125,7 @@
   }
 
   const api = { NUS, LIMITS, sanitize, buildPatient, buildClear, buildGet, buildPing, buildHome,
-    buildTabletName, buildCount, buildDispense, buildServo, buildOpen, buildClose, buildTest, chunk, parseMessage, toCsv };
+    buildTabletName, buildCount, buildDispense, buildServo, buildOpen, buildClose, buildTest, buildAngles, chunk, parseMessage, toCsv };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Protocol = api;
 })(typeof window !== 'undefined' ? window : globalThis);

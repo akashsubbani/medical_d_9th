@@ -247,6 +247,12 @@ details[open] summary { margin-bottom: 14px; }
 .servo-grid { display: grid; grid-template-columns: auto repeat(3, minmax(0, 1fr)); gap: 8px; align-items: center; max-width: 520px; }
 .sv-label { font-weight: 700; font-size: .9rem; padding-right: 6px; }
 
+.hint { font-weight: 500; font-size: .7rem; color: var(--muted); background: #F3F4F6; border-radius: 999px; padding: 1px 7px; margin-left: 4px; }
+.auto-id { background: #F9FAFB; color: var(--muted); font-weight: 600; cursor: default; }
+.angle-row .rot-val { font-weight: 800; color: var(--red); }
+.presets { display: flex; gap: 4px; margin-top: 4px; }
+.presets button { border: 1px solid var(--line); background: #fff; border-radius: 6px; font-size: .72rem; padding: 2px 6px; cursor: pointer; }
+.presets button:hover { border-color: var(--red); color: var(--red); }
 /* ---------- Hospital decoration ---------- */
 body {
   background-color: var(--bg);
@@ -270,3 +276,16 @@ body {
 .lcd-tips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
 .lcd-tips div { text-align: center; font-size: .75rem; color: var(--muted); padding: 10px 4px; border: 1px dashed var(--line); border-radius: 10px; background: #fff; }
 .lcd-tips svg { width: 22px; height: 22px; color: var(--red); display: block; margin: 0 auto 4px; }
+
+.sub { font-size: .9rem; margin: 6px 0 -4px; }
+.angle-grid { display: grid; gap: 10px; }
+.angle-row { display: grid; grid-template-columns: 70px 1fr 1fr auto; gap: 10px; align-items: end; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.angle-row label { font-size: .78rem; }
+.angle-row .range-line { display: flex; align-items: center; gap: 8px; }
+.angle-row .range-line input[type=number] { width: 64px; padding: 5px; text-align: center; }
+.angle-row .saved-tag { font-size: .75rem; color: var(--green); font-weight: 600; min-width: 44px; }
+@media (max-width: 620px) { .angle-row { grid-template-columns: 1fr 1fr; } .angle-row .sv-label { grid-column: 1 / -1; } }
+.lab { display: block; }
+.angle-row { align-items: start; }
+.angle-row .sv-label { padding-top: 4px; }
+.angle-row > .row { padding-top: 18px; }

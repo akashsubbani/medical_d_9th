@@ -7,7 +7,7 @@ An ESP32 DevKit V1 drives three MG996R servos. Each servo sits under a 3D-printe
 | `index.html`, `styles.css`, `js/` | **Frontend**: the web app (no build step) |
 | `api/` | **Backend**: Vercel serverless functions that save patients and dosage history in a Redis database |
 | `firmware/MediDispenser_ESP32/` | **ESP32 code**: Bluetooth, servos, LCD, saved settings |
-| `tests/` | `npm test` runs 17 protocol and API tests; `node tests/dev_server.js` runs the whole site locally |
+| `tests/` | `npm test` runs 18 protocol and API tests; `node tests/dev_server.js` runs the whole site locally |
 
 > Prototype for learning and demos, not a certified medical device.
 
@@ -37,7 +37,7 @@ Tips:
 ### The dispensing mechanism
 Under each tube, mount a disc (or slider arm) on the servo horn with **one tablet-sized pocket**. At 0 degrees the pocket sits under the tube and a tablet falls in. The servo turns to 180 degrees, the pocket lines up with an exit hole and the tablet drops out. Then it goes back to 0 for the next one. Make the pocket about 0.5 mm bigger than the tablet and about one tablet thick, so only one fits.
 
-If your mechanism needs different angles, change `REST_ANGLE` and `DROP_ANGLE` at the top of the sketch. Use **Servo test** in the web app first: Open, Close and Test cycle buttons for each servo (plus "Test all three"), and a slider for any angle. Tests never count a tablet or add to the history. From the Serial Monitor you can type `O|1`, `C|1` or `TEST|0`.
+If your mechanism needs different angles, set them in the web app under **Servo test > How far each servo turns**: a **Rotation** (how many degrees it turns to drop a tablet, 10 to 180, with 45/90/120/180 shortcuts) and a **Start angle** (where it rests, usually 0) for each servo. They are saved on the ESP32 and used for every dispense. The defaults (0 and 180) are `DEFAULT_REST` and `DEFAULT_DROP` at the top of the sketch. Use **Servo test** in the web app first: Open, Close and Test cycle buttons for each servo (plus "Test all three"), and a slider for any angle. Tests never count a tablet or add to the history. From the Serial Monitor you can type `O|1`, `C|1` or `TEST|0`.
 
 ## 2. Flash the ESP32
 
@@ -73,6 +73,8 @@ Without a database the app still works fully and keeps history in that browser o
 4. Tap **Dispense from tube 1/2/3**. The LCD shows which tablet was given, the count goes down, and the dose is added to the history.
 5. Rename tablets by tapping their names, set counts with - / + after refilling. **Download CSV** exports the history (all patients or one).
 
+Patient IDs are created automatically (P-0001, P-0002, ...). Name and age are required; doctor and notes are optional.
+
 Default tablets: tube 1 Paracetamol 500mg, tube 2 Cetirizine 10mg, tube 3 Vitamin C 500mg.
 
 ## Bluetooth protocol
@@ -87,6 +89,7 @@ Nordic UART Service. The app writes text lines ending in `\n`, split into 20-byt
 | `T\|n\|tablet name` | `OK\|T\|n` then `TUBE\|...` |
 | `K\|n\|count` | `OK\|K\|n\|count` then `TUBE\|...` |
 | `D\|n` (or `D\|n\|F` to ignore an empty count) | `DISP\|n\|tablet`, then `DONE\|n\|tablet\|left`; or `EMPTY\|n`, `BUSY` |
+| `A\|n\|close\|open` | `ANG\|n\|close\|open` (saved in flash; also sent after `GET`) |
 | `O\|n` open, `C\|n` close, `TEST\|n` (0 = all three) | `OK\|O\|n`, `OK\|C\|n`, `OK\|TEST\|n` (no tablet counted) |
 | `SV\|n\|angle`, `HOME`, `PING` | `OK\|SV\|n\|angle`, `OK\|HOME`, `PONG` |
 
@@ -103,6 +106,6 @@ Send the PIN in an `x-app-pin` header when `APP_PIN` is set.
 ## Test locally
 
 ```
-npm test                       # 17 protocol + API tests
+npm test                       # 18 protocol + API tests
 node tests/dev_server.js 8080  # site + API with an in-memory database at http://localhost:8080
 ```

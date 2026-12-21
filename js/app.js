@@ -15,6 +15,7 @@
   };
 
   const state = {
+    angles: LS.get('angles', [[0, 180], [0, 180], [0, 180]]),
     tubes: LS.get('tubes', DEFAULT_TABLETS.map((name) => ({ name, count: 10, cap: TUBE_CAPACITY }))),
     patients: LS.get('patients', []),
     doses: LS.get('doses', []),
@@ -28,12 +29,19 @@
   };
 
   const save = () => {
-    LS.set('tubes', state.tubes); LS.set('patients', state.patients); LS.set('doses', state.doses.slice(0, 5000));
+    LS.set('tubes', state.tubes); LS.set('angles', state.angles); LS.set('patients', state.patients); LS.set('doses', state.doses.slice(0, 5000));
     LS.set('active', state.activeKey); LS.set('pending', state.pending);
   };
 
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   const activePatient = () => state.patients.find((p) => p.key === state.activeKey) || null;
+
+  // Next free ID like P-0001, P-0002 ... (looks at every saved patient)
+  function nextPatientId() {
+    let max = 0;
+    state.patients.forEach((p) => { const m = /^P-(\d+)$/.exec(p.id || ''); if (m) max = Math.max(max, Number(m[1])); });
+    return 'P-' + String(max + 1).padStart(4, '0');
+  }
 
   function patientKey(p) {
     if (p.id) return 'id:' + p.id.trim().toLowerCase();
@@ -228,6 +236,9 @@
         if (t) { t.name = m.name || t.name; t.count = m.count; t.cap = Math.max(t.cap || TUBE_CAPACITY, m.count); save(); renderTubes(); }
         break;
       }
+      case 'ANG':
+        if (m.tube >= 1 && m.tube <= 3) { state.angles[m.tube - 1] = [m.close, m.open]; save(); renderAngles(m.tube); }
+        break;
       case 'DISP':
         state.busyTube = m.tube; renderTubes(); renderLcd();
         break;
@@ -279,7 +290,7 @@
     $('pName').value = p ? p.name : '';
     $('pAge').value = p ? p.age : '';
     $('pGender').value = p ? p.gender : '';
-    $('pId').value = p ? p.id : '';
+    $('pId').value = p && p.id ? p.id : nextPatientId();
     $('pDoctor').value = p ? p.doctor || '' : '';
     $('pNote').value = p ? p.note || '' : '';
   }
@@ -297,6 +308,8 @@
     e.preventDefault();
     const data = readForm();
     if (!data.name) { toast('Enter the patient name', 'bad'); return; }
+    if (!data.age) { toast('Enter the patient age', 'bad'); return; }
+    if (!data.id) data.id = nextPatientId();
     const p = upsertPatient(data);
     state.activeKey = p.key; state.lastTube = 0;
     save(); renderAll();
@@ -497,6 +510,45 @@
     send(line);
   }));
 
+  // Close / open angle editor, one row per servo
+  function renderAngles(flashTube) {
+    const grid = $('angleGrid');
+    grid.innerHTML = '';
+    state.angles.forEach(([close, open], i) => {
+      const n = i + 1;
+      const start = Math.min(close, open), rot = Math.abs(open - close);
+      const row = document.createElement('div');
+      row.className = 'angle-row';
+      row.innerHTML =
+        '<span class="sv-label">Servo ' + n + '</span>' +
+        '<label><span class="lab">Rotation: <span class="rot-val">' + rot + '&deg;</span></span><span class="range-line"><input type="range" min="10" max="180" value="' + rot + '" data-k="r">' +
+        '<input type="number" min="10" max="180" value="' + rot + '" data-k="r"></span>' +
+        '<span class="presets"><button type="button" data-p="45">45&deg;</button><button type="button" data-p="90">90&deg;</button><button type="button" data-p="120">120&deg;</button><button type="button" data-p="180">180&deg;</button></span></label>' +
+        '<label>Start angle<span class="range-line"><input type="range" min="0" max="170" value="' + start + '" data-k="s">' +
+        '<input type="number" min="0" max="170" value="' + start + '" data-k="s"></span></label>' +
+        '<span class="row"><button type="button" class="btn btn-primary btn-sm save">Save</button><span class="saved-tag">' + (flashTube === n ? 'Saved' : '') + '</span></span>';
+      const val = (k) => parseInt(row.querySelector('input[type=number][data-k=' + k + ']').value, 10) || 0;
+      const setK = (k, v) => row.querySelectorAll('input[data-k=' + k + ']').forEach((o) => { o.value = v; });
+      // Start + rotation may not pass 180 degrees.
+      const clampAll = () => {
+        let r = Math.max(10, Math.min(180, val('r'))), s = Math.max(0, Math.min(170, val('s')));
+        if (s + r > 180) s = 180 - r;
+        setK('r', r); setK('s', s);
+        row.querySelector('.rot-val').textContent = r + '\u00b0';
+        row.querySelector('.saved-tag').textContent = '';
+      };
+      row.querySelectorAll('input').forEach((inp) => inp.addEventListener('input', () => { setK(inp.dataset.k, inp.value); clampAll(); }));
+      row.querySelectorAll('[data-p]').forEach((b) => b.addEventListener('click', () => { setK('r', b.dataset.p); clampAll(); }));
+      row.querySelector('.save').addEventListener('click', async () => {
+        clampAll();
+        const s = val('s'), r = val('r');
+        state.angles[i] = [s, s + r]; save();
+        if (await send(P.buildAngles(n, s, s + r))) toast('Servo ' + n + ': rotates ' + r + '\u00b0 (from ' + s + '\u00b0 to ' + (s + r) + '\u00b0)');
+      });
+      grid.append(row);
+    });
+  }
+
   // ------------------------------------------------------------------
   // Small helpers
   // ------------------------------------------------------------------
@@ -513,6 +565,7 @@
   }
 
   function renderAll() { renderPatients(); renderTubes(); renderLog(); renderLcd(); }
+  renderAngles();
 
   // ------------------------------------------------------------------
   // Start

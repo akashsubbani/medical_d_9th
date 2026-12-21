@@ -51,6 +51,11 @@ function call(handler, method, url, body, headers) {
     assert.strictEqual(P.buildTest(0), 'TEST|0\n');
     assert.throws(() => P.buildOpen(0));
   });
+  await test('servo angle settings line and reply', () => {
+    assert.strictEqual(P.buildAngles(1, 10, 170), 'A|1|10|170\n');
+    assert.strictEqual(P.buildAngles(2, -5, 300), 'A|2|0|180\n');
+    assert.deepStrictEqual(P.parseMessage('ANG|3|5|175'), { type: 'ANG', tube: 3, close: 5, open: 175 });
+  });
   await test('chunking keeps every byte, 20 per piece', () => {
     const line = P.buildPatient({ name: 'Lakshmi Narayanan', age: 67, gender: 'Female', id: 'P-1002', note: 'Diabetic, take after food' });
     const parts = P.chunk(line, 20);
