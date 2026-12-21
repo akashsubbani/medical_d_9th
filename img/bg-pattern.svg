@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="360" viewBox="0 0 360 360">
+  <!-- Soft tiled background of hospital icons. Opacity is set here so the CSS can use it directly. -->
+  <g fill="none" stroke="#D62839" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity="0.075">
+    <!-- medical plus -->
+    <path d="M38 20h14v14h14v14H52v14H38V48H24V34h14z"/>
+    <!-- capsule -->
+    <g transform="translate(150 40) rotate(-35)"><rect x="-26" y="-11" width="52" height="22" rx="11"/><path d="M0 -11v22"/></g>
+    <!-- stethoscope -->
+    <g transform="translate(262 22)"><path d="M0 0v22a18 18 0 0 0 36 0V0"/><path d="M18 40v18a16 16 0 0 0 32 0v-8"/><circle cx="50" cy="44" r="7"/><path d="M-4 0h8M32 0h8"/></g>
+    <!-- heartbeat line -->
+    <path d="M10 150h40l10-20 14 40 12-28 8 8h40"/>
+    <!-- heart -->
+    <path d="M210 168c-14-10-26-20-26-32a13 13 0 0 1 26-4 13 13 0 0 1 26 4c0 12-12 22-26 32z"/>
+    <!-- first-aid kit -->
+    <g transform="translate(282 122)"><rect x="0" y="10" width="54" height="40" rx="6"/><path d="M18 10V3h18v7M27 20v20M17 30h20"/></g>
+    <!-- round tablet -->
+    <g transform="translate(52 248)"><circle r="18"/><path d="M-13 -13l26 26"/></g>
+    <!-- thermometer -->
+    <g transform="translate(150 212) rotate(20)"><path d="M-6 0V-42a6 6 0 0 1 12 0V0a12 12 0 1 1-12 0z"/><path d="M0 -30v34"/></g>
+    <!-- hospital H sign -->
+    <g transform="translate(232 226)"><rect width="48" height="48" rx="10"/><path d="M15 12v24M33 12v24M15 24h18"/></g>
+    <!-- syringe -->
+    <g transform="translate(320 270) rotate(45)"><rect x="-7" y="-22" width="14" height="36" rx="2"/><path d="M0 14v14M-10 -22h20M0 -22v-10M-6 -32h12M-7 -10h6M-7 0h6"/></g>
+    <!-- small plus -->
+    <path d="M118 318h8v-8h8v8h8v8h-8v8h-8v-8h-8z"/>
+    <!-- pill bottle -->
+    <g transform="translate(196 300)"><rect x="0" y="8" width="34" height="44" rx="5"/><rect x="-3" y="0" width="40" height="10" rx="3"/><path d="M9 26h16M17 18v16"/></g>
+  </g>
+</svg>

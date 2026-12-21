@@ -1,0 +1,10 @@
+{
+  "name": "medi-dispense",
+  "version": "1.0.0",
+  "private": true,
+  "description": "3-tube Bluetooth medicine dispenser: web app, Vercel API and ESP32 firmware",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "test": "node tests/run_tests.js"
+  }
+}

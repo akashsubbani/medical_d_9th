@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>MediDispense - Smart Medicine Dispenser</title>
+  <meta name="description" content="Bluetooth control panel for a 3-tube ESP32 medicine dispenser">
+  <meta name="theme-color" content="#D62839">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Reusable icons -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-logo" viewBox="0 0 64 64">
+      <rect x="22" y="6" width="20" height="52" rx="6" fill="currentColor"/>
+      <rect x="6" y="22" width="52" height="20" rx="6" fill="currentColor"/>
+      <path d="M9 32h13l4-8 6 16 5-12 3 4h15" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-bt" viewBox="0 0 24 24"><path d="M7 7l10 10-5 5V2l5 5L7 17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-pill" viewBox="0 0 24 24"><rect x="2.5" y="8" width="19" height="8" rx="4" transform="rotate(-45 12 12)" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8.5 8.5l7 7" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7v5l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-lcd" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6 10h8M6 14h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-tool" viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 00-5.4 5.2L3 17.8V21h3.2l6.3-6.3a4 4 0 005.2-5.4l-2.6 2.6-2.4-.6-.6-2.4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+  </svg>
+
+  <header class="topbar">
+    <div class="brand">
+      <svg class="logo" aria-hidden="true"><use href="#i-logo"/></svg>
+      <div>
+        <h1>MediDispense</h1>
+        <p>Smart medicine dispenser</p>
+      </div>
+    </div>
+    <div class="conn">
+      <span id="connChip" class="chip off"><span class="dot"></span><span id="connText">Not connected</span></span>
+      <button id="connectBtn" class="btn btn-light"><svg class="ic"><use href="#i-bt"/></svg><span>Connect</span></button>
+    </div>
+  </header>
+
+  <div id="noBle" class="banner" hidden>
+    This browser can't use Bluetooth. Open this page in <b>Chrome on Android</b> or <b>Chrome / Edge on a laptop</b>.
+    On iPhone, use the free <b>Bluefy</b> browser.
+  </div>
+
+  <main class="layout">
+    <!-- Patient -->
+    <section class="card deco" aria-labelledby="patH">
+      <div class="card-head">
+        <svg class="ic head-ic"><use href="#i-user"/></svg>
+        <h2 id="patH">Patient details</h2>
+      </div>
+      <form id="patientForm" autocomplete="off">
+        <label class="span2">Full name
+          <input id="pName" required maxlength="18" placeholder="e.g. Ravi Kumar">
+        </label>
+        <label>Age
+          <input id="pAge" type="number" min="0" max="130" inputmode="numeric" placeholder="45">
+        </label>
+        <label>Gender
+          <select id="pGender">
+            <option value="">-</option><option>Male</option><option>Female</option><option>Other</option>
+          </select>
+        </label>
+        <label>Patient ID
+          <input id="pId" maxlength="8" placeholder="P-001">
+        </label>
+        <label>Doctor
+          <input id="pDoctor" maxlength="30" placeholder="Dr. Sharma">
+        </label>
+        <label class="span2">Notes / allergies
+          <textarea id="pNote" rows="2" maxlength="60" placeholder="e.g. Allergic to penicillin"></textarea>
+        </label>
+        <div class="row span2">
+          <button type="submit" id="sendPatientBtn" class="btn btn-primary grow">Send to dispenser</button>
+          <button type="button" id="clearPatientBtn" class="btn btn-ghost">Clear</button>
+        </div>
+      </form>
+      <div id="patSummary" class="pat-summary" hidden></div>
+      <div class="saved">
+        <div class="saved-head">
+          <span>Saved patients</span>
+          <span id="savedWhere" class="muted small">kept on this device</span>
+        </div>
+        <ul id="savedList" class="saved-list"></ul>
+      </div>
+    </section>
+
+    <!-- LCD preview -->
+    <section class="card" aria-labelledby="lcdH">
+      <div class="card-head">
+        <svg class="ic head-ic"><use href="#i-lcd"/></svg>
+        <h2 id="lcdH">Dispenser screen</h2>
+        <span class="muted small push">20 x 4 LCD</span>
+      </div>
+      <pre id="lcd" class="lcd" aria-live="polite"></pre>
+      <p class="muted small">This mirrors what the LCD on the dispenser shows.</p>
+      <img class="lcd-art" src="img/lcd-art.svg" alt="" aria-hidden="true">
+      <div class="lcd-tips" aria-hidden="true">
+        <div><svg><use href="#i-user"/></svg>Patient on screen</div>
+        <div><svg><use href="#i-pill"/></svg>One tablet per tap</div>
+        <div><svg><use href="#i-clock"/></svg>Every dose logged</div>
+      </div>
+    </section>
+
+    <!-- Tubes -->
+    <section class="card wide deco" aria-labelledby="tubeH">
+      <div class="card-head">
+        <svg class="ic head-ic"><use href="#i-pill"/></svg>
+        <h2 id="tubeH">Medicine tubes</h2>
+        <span class="muted small push">Tap a tablet name to rename it</span>
+      </div>
+      <div id="tubes" class="tubes"></div>
+    </section>
+
+    <!-- Log -->
+    <section class="card wide" aria-labelledby="logH">
+      <div class="card-head">
+        <svg class="ic head-ic"><use href="#i-clock"/></svg>
+        <h2 id="logH">Dosage history</h2>
+        <span id="syncChip" class="sync local" title="Where history is saved">Saved on this device</span>
+        <div class="push row wrap">
+          <select id="logFilter" class="btn-sm filter" aria-label="Show history for"><option value="">All patients</option></select>
+          <button id="csvBtn" class="btn btn-ghost btn-sm">Download CSV</button>
+          <button id="clearLogBtn" class="btn btn-ghost btn-sm">Clear</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="log">
+          <thead><tr><th>Date</th><th>Time</th><th>Patient</th><th>Tube</th><th>Tablet</th><th>Left</th></tr></thead>
+          <tbody id="logBody"></tbody>
+        </table>
+      </div>
+      <p id="logEmpty" class="empty">No tablets dispensed yet.</p>
+    </section>
+
+    <!-- Maintenance -->
+    <section class="card wide">
+      <details>
+        <summary class="card-head">
+          <svg class="ic head-ic"><use href="#i-tool"/></svg>
+          <h2>Servo test (open / close) and device messages</h2>
+        </summary>
+        <div class="maint">
+          <p class="muted small" style="margin:0">Tests move the servos without counting a tablet or adding to the history. Open = drop angle (180&deg;), Close = rest angle (0&deg;).</p>
+          <div class="servo-grid">
+            <span class="sv-label">Servo 1</span><button class="btn btn-ghost btn-sm" data-sv="O" data-n="1">Open</button><button class="btn btn-ghost btn-sm" data-sv="C" data-n="1">Close</button><button class="btn btn-ghost btn-sm" data-sv="TEST" data-n="1">Test cycle</button>
+            <span class="sv-label">Servo 2</span><button class="btn btn-ghost btn-sm" data-sv="O" data-n="2">Open</button><button class="btn btn-ghost btn-sm" data-sv="C" data-n="2">Close</button><button class="btn btn-ghost btn-sm" data-sv="TEST" data-n="2">Test cycle</button>
+            <span class="sv-label">Servo 3</span><button class="btn btn-ghost btn-sm" data-sv="O" data-n="3">Open</button><button class="btn btn-ghost btn-sm" data-sv="C" data-n="3">Close</button><button class="btn btn-ghost btn-sm" data-sv="TEST" data-n="3">Test cycle</button>
+          </div>
+          <button class="btn btn-primary btn-sm" data-sv="TEST" data-n="0" style="align-self:flex-start">Test all three servos</button>
+          <div class="row wrap">
+            <label class="inline">Servo
+              <select id="svTube"><option>1</option><option>2</option><option>3</option></select>
+            </label>
+            <label class="inline grow">Angle <b id="svVal">90</b>&deg;
+              <input id="svAngle" type="range" min="0" max="180" value="90">
+            </label>
+            <button id="svBtn" class="btn btn-ghost btn-sm">Move</button>
+            <button id="homeBtn" class="btn btn-ghost btn-sm">All to rest</button>
+          </div>
+          <pre id="console" class="console"></pre>
+        </div>
+      </details>
+    </section>
+  </main>
+
+  <footer class="foot">
+    Prototype for learning and demos. Not a certified medical device: always check the tablet before giving it.
+  </footer>
+
+  <!-- Confirm dialog -->
+  <div id="modal" class="modal" hidden>
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <h3 id="modalTitle">Tube looks empty</h3>
+      <p id="modalText"></p>
+      <div class="row end">
+        <button id="modalNo" class="btn btn-ghost">Cancel</button>
+        <button id="modalYes" class="btn btn-primary">Dispense anyway</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PIN dialog (only when the Vercel project has APP_PIN set) -->
+  <div id="pinModal" class="modal" hidden>
+    <form id="pinForm" class="modal-box" role="dialog" aria-modal="true" aria-labelledby="pinTitle">
+      <h3 id="pinTitle">Enter clinic PIN</h3>
+      <p class="muted">Patient records are protected. Enter the PIN to load and save history online.</p>
+      <input id="pinInput" type="password" inputmode="numeric" autocomplete="current-password" required>
+      <p id="pinErr" class="pin-err" hidden>That PIN didn't work.</p>
+      <div class="row end" style="margin-top:12px">
+        <button type="button" id="pinSkip" class="btn btn-ghost">Use offline</button>
+        <button type="submit" class="btn btn-primary">Unlock</button>
+      </div>
+    </form>
+  </div>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <script src="js/protocol.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
