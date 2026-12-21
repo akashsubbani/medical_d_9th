@@ -253,6 +253,7 @@ details[open] summary { margin-bottom: 14px; }
 .presets { display: flex; gap: 4px; margin-top: 4px; }
 .presets button { border: 1px solid var(--line); background: #fff; border-radius: 6px; font-size: .72rem; padding: 2px 6px; cursor: pointer; }
 .presets button:hover { border-color: var(--red); color: var(--red); }
+.mode-pick { max-width: 520px; }
 /* ---------- Hospital decoration ---------- */
 body {
   background-color: var(--bg);
@@ -289,3 +290,4 @@ body {
 .angle-row { align-items: start; }
 .angle-row .sv-label { padding-top: 4px; }
 .angle-row > .row { padding-top: 18px; }
+.turns { margin-top: -4px; }

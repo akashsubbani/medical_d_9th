@@ -40,6 +40,10 @@
     </div>
   </header>
 
+  <div id="oldFw" class="banner" hidden>
+    <b>The dispenser has old firmware.</b> Rotation, one-way turning and servo tests won't work until you upload the latest
+    <code>MediDispenser_ESP32.ino</code> to the ESP32 with the Arduino IDE, then reconnect.
+  </div>
   <div id="noBle" class="banner" hidden>
     This browser can't use Bluetooth. Open this page in <b>Chrome on Android</b> or <b>Chrome / Edge on a laptop</b>.
     On iPhone, use the free <b>Bluefy</b> browser.
@@ -115,6 +119,25 @@
       <div id="tubes" class="tubes"></div>
     </section>
 
+    <!-- Servo rotation (used for every real dispense) -->
+    <section class="card wide" aria-labelledby="rotH">
+      <div class="card-head">
+        <svg class="ic head-ic"><use href="#i-tool"/></svg>
+        <h2 id="rotH">Servo rotation</h2>
+        <span class="muted small push">Used for every dispense</span>
+      </div>
+      <div class="maint">
+        <p class="muted small" style="margin:0"><b>Rotation</b> = how many degrees the servo turns to drop a tablet (for example 90&deg;, 120&deg; or 180&deg;). <b>Start angle</b> = where it rests under the tube, usually 0&deg;. Press Save: the dispenser remembers it after power off and uses it for every dispense.</p>
+          <label class="mode-pick">How a dispense moves
+            <select id="modeSel">
+              <option value="1">Turn once and stay (next tablet turns back) - one tablet per turn</option>
+              <option value="0">Turn and return to start every time</option>
+            </select>
+          </label>
+          <div id="angleGrid" class="angle-grid"></div>
+      </div>
+    </section>
+
     <!-- Log -->
     <section class="card wide" aria-labelledby="logH">
       <div class="card-head">
@@ -141,14 +164,10 @@
       <details>
         <summary class="card-head">
           <svg class="ic head-ic"><use href="#i-tool"/></svg>
-          <h2>Servo test (open / close) and device messages</h2>
+          <h2>Servo test and device messages</h2>
         </summary>
         <div class="maint">
-          <h3 class="sub">How far each servo turns</h3>
-          <p class="muted small" style="margin:0"><b>Rotation</b> = how many degrees the servo turns to drop a tablet (for example 90&deg;, 120&deg; or 180&deg;). <b>Start angle</b> = where it rests under the tube, usually 0&deg;. Press Save: the dispenser remembers it after power off and uses it for every dispense.</p>
-          <div id="angleGrid" class="angle-grid"></div>
-          <h3 class="sub">Test</h3>
-          <p class="muted small" style="margin:0">Tests move the servos without counting a tablet or adding to the history. Open and Close use the angles above.</p>
+          <p class="muted small" style="margin:0">Tests move the servos without counting a tablet or adding to the history. Open and Close use the angles set in Servo rotation.</p>
           <div class="servo-grid">
             <span class="sv-label">Servo 1</span><button class="btn btn-ghost btn-sm" data-sv="O" data-n="1">Open</button><button class="btn btn-ghost btn-sm" data-sv="C" data-n="1">Close</button><button class="btn btn-ghost btn-sm" data-sv="TEST" data-n="1">Test cycle</button>
             <span class="sv-label">Servo 2</span><button class="btn btn-ghost btn-sm" data-sv="O" data-n="2">Open</button><button class="btn btn-ghost btn-sm" data-sv="C" data-n="2">Close</button><button class="btn btn-ghost btn-sm" data-sv="TEST" data-n="2">Test cycle</button>

@@ -66,6 +66,9 @@
     return 'A|' + tubeNo(n) + '|' + c(close) + '|' + c(open) + '\n';
   }
 
+  // 1 = one-way (each dispense turns once), 0 = turn and return
+  const buildMode = (oneWay) => 'M|' + (oneWay ? 1 : 0) + '\n';
+
   const buildOpen = (n) => 'O|' + tubeNo(n) + '\n';
   const buildClose = (n) => 'C|' + tubeNo(n) + '\n';
   // n = 1..3 for one servo, 0 for all three in turn
@@ -98,6 +101,10 @@
         return { type, tube: Number(f[1]), name: f[2] || '', count: Number(f[3]) };
       case 'ANG':
         return { type, tube: Number(f[1]), close: Number(f[2]), open: Number(f[3]) };
+      case 'VER':
+        return { type, version: f[1] || '' };
+      case 'MODE':
+        return { type, oneWay: f[1] === '1' };
       case 'EMPTY':
         return { type, tube: Number(f[1]) };
       case 'OK':
@@ -125,7 +132,7 @@
   }
 
   const api = { NUS, LIMITS, sanitize, buildPatient, buildClear, buildGet, buildPing, buildHome,
-    buildTabletName, buildCount, buildDispense, buildServo, buildOpen, buildClose, buildTest, buildAngles, chunk, parseMessage, toCsv };
+    buildTabletName, buildCount, buildDispense, buildServo, buildOpen, buildClose, buildTest, buildAngles, buildMode, chunk, parseMessage, toCsv };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Protocol = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -7,7 +7,7 @@ An ESP32 DevKit V1 drives three MG996R servos. Each servo sits under a 3D-printe
 | `index.html`, `styles.css`, `js/` | **Frontend**: the web app (no build step) |
 | `api/` | **Backend**: Vercel serverless functions that save patients and dosage history in a Redis database |
 | `firmware/MediDispenser_ESP32/` | **ESP32 code**: Bluetooth, servos, LCD, saved settings |
-| `tests/` | `npm test` runs 18 protocol and API tests; `node tests/dev_server.js` runs the whole site locally |
+| `tests/` | `npm test` runs 19 protocol and API tests; `node tests/dev_server.js` runs the whole site locally |
 
 > Prototype for learning and demos, not a certified medical device.
 
@@ -34,8 +34,14 @@ Tips:
 - The firmware only moves one servo at a time and sweeps instead of jumping, to keep the current down.
 - The LCD address (0x27 or 0x3F) is found automatically. If the screen is lit but blank, turn the blue contrast screw on the backpack.
 
+### How a dispense moves
+
+By default each dispense turns the servo **once** and it stays there: the first tablet moves it from the start angle to the open angle (for example 0 to 180), the next tablet moves it back (180 to 0), and so on. Each turn drops one tablet. This suits a slider or disc with a pocket that is filled at one end and empties at the other. The ESP32 remembers which side each servo is on, even after a power cut.
+
+If your mechanism needs to go out and come back for every tablet, choose **Turn and return to start every time** in **Servo test > How a dispense moves**.
+
 ### The dispensing mechanism
-Under each tube, mount a disc (or slider arm) on the servo horn with **one tablet-sized pocket**. At 0 degrees the pocket sits under the tube and a tablet falls in. The servo turns to 180 degrees, the pocket lines up with an exit hole and the tablet drops out. Then it goes back to 0 for the next one. Make the pocket about 0.5 mm bigger than the tablet and about one tablet thick, so only one fits.
+Under each tube, mount a disc (or slider arm) on the servo horn with **one tablet-sized pocket**. At 0 degrees the pocket sits under the tube and a tablet falls in. The servo turns to 180 degrees, the pocket lines up with an exit hole and the tablet drops out. In the default one-way mode it stays there, and the next dispense turns it back, so a design with a pocket or exit at both ends gives one tablet per turn. Make the pocket about 0.5 mm bigger than the tablet and about one tablet thick, so only one fits.
 
 If your mechanism needs different angles, set them in the web app under **Servo test > How far each servo turns**: a **Rotation** (how many degrees it turns to drop a tablet, 10 to 180, with 45/90/120/180 shortcuts) and a **Start angle** (where it rests, usually 0) for each servo. They are saved on the ESP32 and used for every dispense. The defaults (0 and 180) are `DEFAULT_REST` and `DEFAULT_DROP` at the top of the sketch. Use **Servo test** in the web app first: Open, Close and Test cycle buttons for each servo (plus "Test all three"), and a slider for any angle. Tests never count a tablet or add to the history. From the Serial Monitor you can type `O|1`, `C|1` or `TEST|0`.
 
@@ -90,6 +96,7 @@ Nordic UART Service. The app writes text lines ending in `\n`, split into 20-byt
 | `K\|n\|count` | `OK\|K\|n\|count` then `TUBE\|...` |
 | `D\|n` (or `D\|n\|F` to ignore an empty count) | `DISP\|n\|tablet`, then `DONE\|n\|tablet\|left`; or `EMPTY\|n`, `BUSY` |
 | `A\|n\|close\|open` | `ANG\|n\|close\|open` (saved in flash; also sent after `GET`) |
+| `M\|1` one-way, `M\|0` turn-and-return | `MODE\|1` / `MODE\|0` (saved in flash) |
 | `O\|n` open, `C\|n` close, `TEST\|n` (0 = all three) | `OK\|O\|n`, `OK\|C\|n`, `OK\|TEST\|n` (no tablet counted) |
 | `SV\|n\|angle`, `HOME`, `PING` | `OK\|SV\|n\|angle`, `OK\|HOME`, `PONG` |
 
@@ -106,6 +113,6 @@ Send the PIN in an `x-app-pin` header when `APP_PIN` is set.
 ## Test locally
 
 ```
-npm test                       # 18 protocol + API tests
+npm test                       # 19 protocol + API tests
 node tests/dev_server.js 8080  # site + API with an in-memory database at http://localhost:8080
 ```

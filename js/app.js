@@ -15,6 +15,7 @@
   };
 
   const state = {
+    oneWay: LS.get('oneWay', true),
     angles: LS.get('angles', [[0, 180], [0, 180], [0, 180]]),
     tubes: LS.get('tubes', DEFAULT_TABLETS.map((name) => ({ name, count: 10, cap: TUBE_CAPACITY }))),
     patients: LS.get('patients', []),
@@ -29,7 +30,7 @@
   };
 
   const save = () => {
-    LS.set('tubes', state.tubes); LS.set('angles', state.angles); LS.set('patients', state.patients); LS.set('doses', state.doses.slice(0, 5000));
+    LS.set('tubes', state.tubes); LS.set('angles', state.angles); LS.set('oneWay', state.oneWay); LS.set('patients', state.patients); LS.set('doses', state.doses.slice(0, 5000));
     LS.set('active', state.activeKey); LS.set('pending', state.pending);
   };
 
@@ -198,6 +199,8 @@
     state.connected = true;
     setConn('on', 'Connected');
     toast('Dispenser connected', 'good');
+    state.fwVersion = '';
+    $('oldFw').hidden = true;
     send(P.buildGet());
   }
 
@@ -237,7 +240,22 @@
         break;
       }
       case 'ANG':
-        if (m.tube >= 1 && m.tube <= 3) { state.angles[m.tube - 1] = [m.close, m.open]; save(); renderAngles(m.tube); }
+        if (m.tube >= 1 && m.tube <= 3) {
+          lastDeviceAngles[m.tube - 1] = [m.close, m.open];
+          // After a Save, show the dispenser's confirmation. On connect, keep the app's values (pushSettings sends them).
+          if (state.savingTube === m.tube) { state.angles[m.tube - 1] = [m.close, m.open]; state.savingTube = 0; save(); renderAngles(m.tube); renderTubes(); }
+        }
+        break;
+      case 'VER':
+        state.fwVersion = m.version; $('oldFw').hidden = true;
+        break;
+      case 'READY':
+        // Firmware from before the rotation feature never sends VER.
+        if (!state.fwVersion) { $('oldFw').hidden = false; toast('Old firmware on the dispenser: re-flash the ESP32', 'bad'); }
+        else pushSettings();
+        break;
+      case 'MODE':
+        state.oneWay = m.oneWay; save(); $('modeSel').value = m.oneWay ? '1' : '0';
         break;
       case 'DISP':
         state.busyTube = m.tube; renderTubes(); renderLcd();
@@ -266,7 +284,8 @@
         else if (m.what === 'TEST') toast('Servo ' + m.args[0] + ' test cycle done', 'good');
         break;
       case 'ERR':
-        toast('Dispenser error: ' + m.what, 'bad');
+        if (/^UNKNOWN/.test(m.what)) { $('oldFw').hidden = false; toast('The dispenser does not know this command: re-flash the ESP32 with the latest .ino', 'bad'); }
+        else toast('Dispenser error: ' + m.what, 'bad');
         break;
       default: break;
     }
@@ -385,6 +404,7 @@
         '<div class="count"><button type="button" data-d="-1" aria-label="One less">-</button>' +
         '<input type="number" min="0" max="999" aria-label="Tablets left in tube ' + n + '" value="' + t.count + '">' +
         '<button type="button" data-d="1" aria-label="One more">+</button></div></div>' +
+        '<div class="turns muted small">Servo turns ' + Math.abs(state.angles[i][1] - state.angles[i][0]) + '&deg; per tablet</div>' +
         '<div class="status ' + (level || 'ok') + '">' +
         (state.busyTube === n ? 'Dispensing...' : level === 'empty' ? 'Empty: refill this tube' : level === 'low' ? 'Low: ' + t.count + ' left' : t.count + ' tablets left') +
         '</div>' +
@@ -504,6 +524,11 @@
   $('svAngle').addEventListener('input', () => { $('svVal').textContent = $('svAngle').value; });
   $('svBtn').addEventListener('click', () => send(P.buildServo($('svTube').value, $('svAngle').value)));
   $('homeBtn').addEventListener('click', () => send(P.buildHome()));
+  $('modeSel').value = state.oneWay ? '1' : '0';
+  $('modeSel').addEventListener('change', async () => {
+    state.oneWay = $('modeSel').value === '1'; save();
+    if (await send(P.buildMode(state.oneWay))) toast(state.oneWay ? 'Each dispense now turns once and stays' : 'Each dispense now turns and returns');
+  });
   document.querySelectorAll('[data-sv]').forEach((b) => b.addEventListener('click', () => {
     const n = Number(b.dataset.n), kind = b.dataset.sv;
     const line = kind === 'O' ? P.buildOpen(n) : kind === 'C' ? P.buildClose(n) : P.buildTest(n);
@@ -538,14 +563,26 @@
         row.querySelector('.saved-tag').textContent = '';
       };
       row.querySelectorAll('input').forEach((inp) => inp.addEventListener('input', () => { setK(inp.dataset.k, inp.value); clampAll(); }));
-      row.querySelectorAll('[data-p]').forEach((b) => b.addEventListener('click', () => { setK('r', b.dataset.p); clampAll(); }));
-      row.querySelector('.save').addEventListener('click', async () => {
+      const saveBtn = row.querySelector('.save');
+      row.querySelectorAll('[data-p]').forEach((b) => b.addEventListener('click', () => { setK('r', b.dataset.p); clampAll(); saveBtn.click(); }));
+      // Save as soon as the slider is let go or a number is typed in.
+      row.querySelectorAll('input').forEach((inp) => inp.addEventListener('change', () => saveBtn.click()));
+      saveBtn.addEventListener('click', async () => {
         clampAll();
         const s = val('s'), r = val('r');
-        state.angles[i] = [s, s + r]; save();
+        state.angles[i] = [s, s + r]; state.savingTube = n; save(); renderTubes();
         if (await send(P.buildAngles(n, s, s + r))) toast('Servo ' + n + ': rotates ' + r + '\u00b0 (from ' + s + '\u00b0 to ' + (s + r) + '\u00b0)');
       });
       grid.append(row);
+    });
+  }
+
+  // If the dispenser's angles differ from the ones set in the app, the app's win.
+  let lastDeviceAngles = [];
+  function pushSettings() {
+    state.angles.forEach(([c, o], i) => {
+      const dev = lastDeviceAngles[i];
+      if (!dev || dev[0] !== c || dev[1] !== o) send(P.buildAngles(i + 1, c, o));
     });
   }
 

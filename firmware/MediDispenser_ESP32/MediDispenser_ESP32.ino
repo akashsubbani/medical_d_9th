@@ -41,6 +41,10 @@
                                saved in flash                          -> ANG|n|close|open
     SV|n|angle                 move servo n to angle (calibration)
     HOME                       all servos back to the rest angle
+    M|1                        one-way mode (default): each dispense turns once,
+                               start->open, the next one open->start, no return
+    M|0                        return mode: start->open->start for every tablet
+                                                                       -> MODE|0 or MODE|1
 */
 
 #include <Arduino.h>
@@ -76,6 +80,13 @@ const int DEFAULT_REST = 0;     // closed: pocket under the tube (loading)
 const int DEFAULT_DROP = 180;   // open: pocket over the exit hole
 int REST_ANGLE[3] = {DEFAULT_REST, DEFAULT_REST, DEFAULT_REST};
 int DROP_ANGLE[3] = {DEFAULT_DROP, DEFAULT_DROP, DEFAULT_DROP};
+
+// One-way mode: a dispense only turns the servo once (start -> open), and the
+// next dispense turns it back (open -> start). Each turn drops one tablet.
+// The side each servo is on is saved, so it carries on correctly after a
+// power cut. Return mode (oneWay = false) goes out and back every time.
+bool oneWay = true;
+bool atOpen[3] = {false, false, false};
 const int STEP_DEG = 3;          // sweep step; smaller = smoother, slower
 const int STEP_MS = 8;           // delay per step  (180 deg in about 0.5 s)
 const int HOLD_MS = 600;         // wait at the drop angle for the tablet to fall
@@ -83,6 +94,7 @@ const int SETTLE_MS = 300;       // wait after returning before the next job
 
 // ---------------- Other settings ----------------
 const char *BLE_NAME = "MediDispense";
+const char *FW_VERSION = "1.4";   // the web app checks this to spot old firmware
 const uint8_t LCD_COLS = 20, LCD_ROWS = 4;
 const char *DEFAULT_TABLETS[3] = {"Paracetamol 500mg", "Cetirizine 10mg", "Vitamin C 500mg"};
 const int DEFAULT_COUNT = 10;
@@ -216,7 +228,9 @@ void loadSettings() {
     tabletCount[i] = prefs.getInt(("tc" + String(i)).c_str(), DEFAULT_COUNT);
     REST_ANGLE[i] = constrain(prefs.getInt(("ar" + String(i)).c_str(), DEFAULT_REST), 0, 180);
     DROP_ANGLE[i] = constrain(prefs.getInt(("ad" + String(i)).c_str(), DEFAULT_DROP), 0, 180);
+    atOpen[i] = prefs.getBool(("po" + String(i)).c_str(), false);
   }
+  oneWay = prefs.getBool("oneway", true);
   prefs.end();
 }
 
@@ -236,6 +250,14 @@ void saveAngles(int i) {
   prefs.putInt(("ad" + String(i)).c_str(), DROP_ANGLE[i]);
   prefs.end();
 }
+
+void savePosition(int i) {
+  prefs.begin("medi", false);
+  prefs.putBool(("po" + String(i)).c_str(), atOpen[i]);
+  prefs.end();
+}
+
+int currentSideAngle(int i) { return atOpen[i] ? DROP_ANGLE[i] : REST_ANGLE[i]; }
 
 void saveTube(int i) {
   prefs.begin("medi", false);
@@ -306,10 +328,12 @@ void sendAngles(int i) {
 }
 
 void sendAll() {
+  notify("VER|" + String(FW_VERSION));
   notify("PAT|" + patient.name + "|" + patient.age + "|" + patient.gender + "|" +
          patient.id + "|" + patient.note);
   for (int i = 0; i < 3; i++) sendTube(i);
   for (int i = 0; i < 3; i++) sendAngles(i);
+  notify("MODE|" + String(oneWay ? 1 : 0));
   notify("READY");
 }
 
@@ -325,10 +349,19 @@ void dispense(int i, bool force) {
   notify("DISP|" + String(i + 1) + "|" + tabletName[i]);
   drawScreen("Dispensing Tube " + String(i + 1), tabletName[i]);
 
-  servoSweep(i, DROP_ANGLE[i]);
-  delay(HOLD_MS);
-  servoSweep(i, REST_ANGLE[i]);
-  delay(SETTLE_MS);
+  if (oneWay) {
+    // Turn once to the other side and stay there.
+    atOpen[i] = !atOpen[i];
+    servoSweep(i, currentSideAngle(i));
+    savePosition(i);
+    delay(SETTLE_MS);
+  } else {
+    servoSweep(i, DROP_ANGLE[i]);
+    delay(HOLD_MS);
+    servoSweep(i, REST_ANGLE[i]);
+    atOpen[i] = false;
+    delay(SETTLE_MS);
+  }
 
   if (tabletCount[i] > 0) tabletCount[i]--;
   saveTube(i);
@@ -398,8 +431,9 @@ void handleLine(String line) {
     if (i < 0 || busy) { notify("ERR|A"); return; }
     REST_ANGLE[i] = constrain(f[2].toInt(), 0, 180);
     DROP_ANGLE[i] = constrain(f[3].toInt(), 0, 180);
+    Serial.printf("Servo %d: start %d, open %d (turns %d deg)\n", i + 1, REST_ANGLE[i], DROP_ANGLE[i], abs(DROP_ANGLE[i] - REST_ANGLE[i]));
     saveAngles(i);
-    servoSweep(i, REST_ANGLE[i]);   // go to the new closed position
+    servoSweep(i, oneWay ? currentSideAngle(i) : REST_ANGLE[i]);   // apply the new angles
     sendAngles(i);
   }
   else if (cmd == "SV" && n >= 3) {
@@ -414,6 +448,8 @@ void handleLine(String line) {
     busy = true;
     drawScreen("Servo test", "Tube " + String(i + 1) + (cmd == "O" ? " open" : " closed"));
     servoSweep(i, cmd == "O" ? DROP_ANGLE[i] : REST_ANGLE[i]);
+    atOpen[i] = (cmd == "O");
+    savePosition(i);
     busy = false;
     notify("OK|" + cmd + "|" + String(i + 1));
   }
@@ -423,9 +459,10 @@ void handleLine(String line) {
     busy = true;
     for (int i = (t == 0 ? 0 : t - 1); i < (t == 0 ? 3 : t); i++) {
       drawScreen("Servo test", "Tube " + String(i + 1) + " open/close");
-      servoSweep(i, DROP_ANGLE[i]);
+      // Swing to the other side and back to where it was.
+      servoSweep(i, atOpen[i] ? REST_ANGLE[i] : DROP_ANGLE[i]);
       delay(HOLD_MS);
-      servoSweep(i, REST_ANGLE[i]);
+      servoSweep(i, currentSideAngle(i));
       delay(SETTLE_MS);
       notify("OK|TEST|" + String(i + 1));
     }
@@ -433,8 +470,18 @@ void handleLine(String line) {
     drawScreen();
   }
   else if (cmd == "HOME") {
-    for (int i = 0; i < 3; i++) servoSweep(i, REST_ANGLE[i]);
+    for (int i = 0; i < 3; i++) { servoSweep(i, REST_ANGLE[i]); atOpen[i] = false; savePosition(i); }
     notify("OK|HOME");
+  }
+  else if (cmd == "M" && n >= 2) {
+    oneWay = f[1].toInt() != 0;
+    prefs.begin("medi", false);
+    prefs.putBool("oneway", oneWay);
+    prefs.end();
+    if (!oneWay) {   // return mode always rests at the start angle
+      for (int i = 0; i < 3; i++) { servoSweep(i, REST_ANGLE[i]); atOpen[i] = false; savePosition(i); }
+    }
+    notify("MODE|" + String(oneWay ? 1 : 0));
   }
   else notify("ERR|UNKNOWN|" + cmd);
 }
@@ -511,7 +558,7 @@ void setup() {
 
   for (int i = 0; i < 3; i++) {
     servoAttach(i);
-    servoWrite(i, REST_ANGLE[i]);
+    servoWrite(i, oneWay ? currentSideAngle(i) : REST_ANGLE[i]);   // stay where it was before power off
     delay(250);   // start the servos one at a time to spare the regulator
   }
 
